@@ -7,6 +7,7 @@ import yaml
 from icecream import ic
 from tqdm.auto import tqdm
 from unseen_awg.snakemake_utils import snakemake_handler
+from unseen_awg.utils import get_area_weights
 
 from analyses.utils import (
     extract_datapoints_in_months,
@@ -127,14 +128,7 @@ def eval_hot_day_connected_components(
 
     assert ground_truth.dims.index("latitude") < ground_truth.dims.index("longitude")
 
-    area_weights = np.cos(np.deg2rad(ground_truth.latitude))
-    area_weights.name = "area_weights"
-    area_weights = area_weights.expand_dims(
-        {"longitude": ground_truth.longitude.data}, axis=-1
-    )
-
-    # normalize their sum to 1:
-    area_weights = area_weights / area_weights.sum()
+    area_weights = get_area_weights(ground_truth, normalization="sum-one")
 
     quantiles_groundtruth = ground_truth.quantile(quantiles, dim="valid_time")
 
