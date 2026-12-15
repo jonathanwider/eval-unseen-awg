@@ -69,7 +69,7 @@ if DS_TYPE == "reforecasts":
                 ),
                 hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
                 hash_wg=get_params_hash("weather_generator"),
-                hash_traj=get_params_hash("simulate_trajectory"),
+                hash_traj=get_hash_traj(),
                 seed=np.arange(config["trajectories_climatology"]["n_seeds"]),
                 sigma=config["trajectories_climatology"]["sigmas"],
                 blocksize=config["trajectories_climatology"]["blocksizes"],
@@ -92,27 +92,155 @@ if DS_TYPE == "reforecasts":
             n_partitions=2,
         )
 
-
-rule all_evaluations:
-    input:
-        bias=BIAS_FOR_CONSISTENCY_TEST,
-        trajectories_climatology=TRAJECTORIES_CLIMATOLOGY,
-        tuned_wg=expand(
-            os.path.join(
-                config["paths"]["dir_wgs"],
-                "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
-                    "{seed}_{n_analogs}_{forecast_lead_time_days}_optuna_study.pkl",
+if DS_TYPE == "reforecasts":
+    tuning_jobs = [
+        [
+            path
+            for probability_model in ["forecast_old_default", "constant_sigma_tuning", "saturated_spread", "saturated_spread_all_lts", "saturated_spread_all_lts_allow_true", "sigma_doy_lt_3_day", "sigma_doy_lt_5_day"]
+            for path in expand(
+                os.path.join(
+                    config["paths"]["dir_wgs"],
+                    "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
+                    "{seed}_{n_analogs}_{forecast_lead_time_days}_{blocksize}_{probability_model}_{hash_tune}_optuna_study.pkl",
                 ),
                 merge_ds_type=DS_TYPE,
                 hash_combine_circulation=get_params_hash(
+                    f"preprocess_circulation_{DS_TYPE}"
+                ),
+                hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
+                hash_wg=get_params_hash("weather_generator"),
+                probability_model=probability_model,
+                hash_tune=get_hash_tune(probability_model),
+                seed=0,
+                n_analogs=80,
+                forecast_lead_time_days=4,
+                blocksize=1,
+            )
+        ],
+        [
+            path
+            for probability_model in ["forecast_old_default", "constant_sigma_tuning","constant_sigma_tuning_allow_true","saturated_spread"]
+            for path in expand(
+                os.path.join(
+                    config["paths"]["dir_wgs"],
+                    "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
+                    "{seed}_{n_analogs}_{forecast_lead_time_days}_{blocksize}_{probability_model}_{hash_tune}_optuna_study.pkl",
+                ),
+                merge_ds_type=DS_TYPE,
+                hash_combine_circulation=get_params_hash(
+                    f"preprocess_circulation_{DS_TYPE}"
+                ),
+                hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
+                hash_wg=get_params_hash("weather_generator"),
+                probability_model=probability_model,
+                hash_tune=get_hash_tune(probability_model),
+                seed=[0,1],  # multiple seeds to assess uncertainty in parameters
+                n_analogs=80,
+                forecast_lead_time_days=[3,4,7],
+                blocksize=[1,2,3],
+            )
+        ],
+        [
+            path
+            for path in expand(
+                os.path.join(
+                    config["paths"]["dir_wgs"],
+                    "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
+                    "{seed}_{n_analogs}_{forecast_lead_time_days}_{blocksize}_{probability_model}_{hash_tune}_optuna_study.pkl",
+                ),
+                merge_ds_type=DS_TYPE,
+                hash_combine_circulation=get_params_hash(
+                    f"preprocess_circulation_{DS_TYPE}"
+                ),
+                hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
+                hash_wg=get_params_hash("weather_generator"),
+                probability_model="constant_sigma_tuning",
+                hash_tune=get_hash_tune("constant_sigma_tuning"),
+                seed=np.arange(10),  # multiple seeds to assess uncertainty in parameters
+                n_analogs=80,
+                forecast_lead_time_days=4,
+                blocksize=1,
+            )
+        ],
+    ]
+elif DS_TYPE == "era5":
+    tuning_jobs = [[
+        path
+        for probability_model in ["forecast_old_default", "constant_sigma_tuning_era5"]
+        for path in expand(
+            os.path.join(
+                config["paths"]["dir_wgs"],
+                "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
+                "{seed}_{n_analogs}_{forecast_lead_time_days}_{blocksize}_{probability_model}_{hash_tune}_optuna_study.pkl",
+            ),
+            merge_ds_type=DS_TYPE,
+            hash_combine_circulation=get_params_hash(
                 f"preprocess_circulation_{DS_TYPE}"
             ),
             hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
             hash_wg=get_params_hash("weather_generator"),
+            probability_model=probability_model,
+            hash_tune=get_hash_tune(probability_model),
             seed=0,
             n_analogs=80,
-            forecast_lead_time_days=[3, 4],
-        ),
+            forecast_lead_time_days=4,
+            blocksize=1,
+        )
+    ],
+    [
+        path
+        for probability_model in ["forecast_old_default", "constant_sigma_tuning_era5"]
+        for path in expand(
+            os.path.join(
+                config["paths"]["dir_wgs"],
+                "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
+                "{seed}_{n_analogs}_{forecast_lead_time_days}_{blocksize}_{probability_model}_{hash_tune}_optuna_study.pkl",
+            ),
+            merge_ds_type=DS_TYPE,
+            hash_combine_circulation=get_params_hash(
+                f"preprocess_circulation_{DS_TYPE}"
+            ),
+            hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
+            hash_wg=get_params_hash("weather_generator"),
+            probability_model=probability_model,
+            hash_tune=get_hash_tune(probability_model),
+            seed=[0,1],  # multiple seeds to assess uncertainty in parameters
+            n_analogs=80,
+            forecast_lead_time_days=[3,4,7],
+            blocksize=[1,2,3],
+        )
+    ],
+    [
+        path
+        for path in expand(
+            os.path.join(
+                config["paths"]["dir_wgs"],
+                "wg_{merge_ds_type}_{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_tune",
+                "{seed}_{n_analogs}_{forecast_lead_time_days}_{blocksize}_{probability_model}_{hash_tune}_optuna_study.pkl",
+            ),
+            merge_ds_type=DS_TYPE,
+            hash_combine_circulation=get_params_hash(
+                f"preprocess_circulation_{DS_TYPE}"
+            ),
+            hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
+            hash_wg=get_params_hash("weather_generator"),
+            probability_model="constant_sigma_tuning_era5",
+            hash_tune=get_hash_tune("constant_sigma_tuning_era5"),
+            seed=np.arange(10),  # multiple seeds to assess uncertainty in parameters
+            n_analogs=80,
+            forecast_lead_time_days=4,
+            blocksize=1,
+        )
+    ]]
+else:
+    raise ValueError(f"Invalid dataset type: {DS_TYPE}")
+
+
+rule all_evaluations:
+    input:
+        *tuning_jobs,
+        bias=BIAS_FOR_CONSISTENCY_TEST,
+        trajectories_climatology=TRAJECTORIES_CLIMATOLOGY,
         autocorrelation=expand(
             os.path.join(
                 config["paths"]["dir_results"],
@@ -130,7 +258,7 @@ rule all_evaluations:
             ),
             hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
             hash_wg=get_params_hash("weather_generator"),
-            hash_traj=get_params_hash("simulate_trajectory"),
+            hash_traj=get_hash_traj(),
             hash_autocorrelation=get_params_hash("eval_autocorrelation"),
         ),
         eval_hot_day_connected_components=expand(
@@ -150,7 +278,7 @@ rule all_evaluations:
             ),
             hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
             hash_wg=get_params_hash("weather_generator"),
-            hash_traj=get_params_hash("simulate_trajectory"),
+            hash_traj=get_hash_traj(),
             use_lsm=[True, False],
             hash_hot_connected=get_params_hash("eval_hot_day_connected_components"),
         ),
@@ -161,7 +289,7 @@ rule all_evaluations:
                 "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
                 "{months}_"
                 + hashlib.md5(
-                    ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                    (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
                 ).hexdigest()[:8]
                 + "_{hash_quantile_maps}",
                 "params.yaml",
@@ -171,7 +299,7 @@ rule all_evaluations:
             ),
             hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
             hash_wg=get_params_hash("weather_generator"),
-            hash_traj=get_params_hash("simulate_trajectory"),
+            hash_traj=get_hash_traj(),
             hash_quantile_maps=get_params_hash("eval_quantile_maps"),
             months=["DJF", "MAM", "JJA", "SON"],
         ),
@@ -191,7 +319,7 @@ rule all_evaluations:
             ),
             hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
             hash_wg=get_params_hash("weather_generator"),
-            hash_traj=get_params_hash("simulate_trajectory"),
+            hash_traj=get_hash_traj(),
             hash_season_corr=get_params_hash("eval_seasonal_correlation"),
         ),
         eval_rolling_droughts=expand(
@@ -211,7 +339,7 @@ rule all_evaluations:
             ),
             hash_merge_restructure_ds=get_params_hash("merge_restructure_ds"),
             hash_wg=get_params_hash("weather_generator"),
-            hash_traj=get_params_hash("simulate_trajectory"),
+            hash_traj=get_hash_traj(),
             use_anomalies=[True, False],
             n_months_rolling=[6, 12],
             hash_rolling=get_params_hash("eval_rolling_droughts"),
@@ -450,7 +578,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}",
             "quantiles_gt.nc",
@@ -461,7 +589,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}",
             "quantiles_wg.nc",
@@ -472,7 +600,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}",
             "quantiles_yearly_gt.nc",
@@ -483,7 +611,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}",
             "quantiles_yearly_wg.nc",
@@ -494,7 +622,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}",
             "params.yaml",
@@ -506,7 +634,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "logs/log_{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}.out",
         ),
@@ -516,7 +644,7 @@ rule eval_quantile_maps:
             "{hash_combine_circulation}_{hash_merge_restructure_ds}_{hash_wg}_{hash_traj}",
             "logs/log_{months}_"
             + hashlib.md5(
-                ("{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
+                (f"{IMPACT_VARIABLES_GT}_{IMPACT_VARIABLES_WG}").encode()
             ).hexdigest()[:8]
             + "_{hash_quantile_maps}.err",
         ),

@@ -12,8 +12,7 @@ n_runs = 10
 with open("configs/paths.yaml") as file:
     paths = yaml.safe_load(file)["paths"]
 
-path_wg = os.path.join(paths["dir_wgs"], "wg_reforecasts_5e06172f_f40e9460_1e69bda9")
-sigma = 2.5
+sigma = 2.0
 seed = 0
 n_days = 8100
 blocksize = 30
@@ -30,7 +29,7 @@ params = {
     "dir_wg": os.path.join(paths["dir_wgs"], "lazy_wg_getting_timed"),
     "zarr_year_dayofyear": os.path.join(
         paths["dir_preprocessed_datasets"],
-        "preprocessed_circulation_reforecasts/data_year_dayofyear_5e06172f_f40e9460.zarr",
+        "preprocessed_circulation_reforecasts/data_year_dayofyear_5b71d249_a7ab3ca6.zarr",
     ),
 }
 
@@ -40,13 +39,16 @@ wg = WeatherGenerator(params=params)
 def simulate_and_store(
     blocksize, probability_model, stepper_class, n_steps, rng, path_out
 ):
-    traj = wg.sample_trajectory(
+    # sample_trajectory returns (trajectory, entropy); entropy is None unless
+    # debug_entropy is set.
+    traj, _ = wg.sample_trajectory(
         blocksize=blocksize,
         probability_model=probability_model,
         stepper_class=stepper_class,
         n_steps=n_steps,
         rng=rng,
         show_progressbar=True,
+        debug_entropy=False,
     )
     traj.to_netcdf(path_out)
 

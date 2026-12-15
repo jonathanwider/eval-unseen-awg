@@ -2,7 +2,7 @@
 
 
 trajectories_climatology:
-  sigmas: [0.25, 2.5, 250]
+  sigmas: [0.20, 2.0, 200]
   n_seeds: 500
   blocksizes: [1,30,44]
   all_params:

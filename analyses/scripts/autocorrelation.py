@@ -91,16 +91,12 @@ def eval_autocorrelation(
         path_era5_climatology,
         decode_timedelta=True,
     )
-    clim_era = clim_era.assign_coords(
-        dayofyear=("dayofyear", clim_era.dayofyear.data + 1)
-    )
     clim_wg = xr.open_dataset(
         path_wg_climatology,
         decode_timedelta=True,
     )
     if "lead_time" in clim_wg.dims:
         clim_wg = clim_wg.mean("lead_time")
-    clim_wg = clim_wg.assign_coords(dayofyear=("dayofyear", clim_wg.dayofyear.data + 1))
     ds_era = xr.open_zarr(
         path_zarr_rechunk_era5,
         decode_timedelta=True,

@@ -108,7 +108,7 @@ def eval_rolling_droughts(
     tp_rolling_sum = (
         tp_monthly.rolling(time=n_months_rolling)
         .sum()
-        .isel(time=slice(n_months_rolling, None))
+        .isel(time=slice(n_months_rolling - 1, None))
     )
 
     # now generated data:
@@ -164,7 +164,7 @@ def eval_rolling_droughts(
         tp_chunk_rolling_sum = (
             tp_chunk.rolling(time=n_months_rolling)
             .sum()
-            .isel(time=slice(n_months_rolling, None))
+            .isel(time=slice(n_months_rolling - 1, None))
         )
 
         # Store the result
@@ -183,9 +183,7 @@ def main(snakemake) -> None:
     all_params = dict(snakemake.params.all_params)
     tracked_params = dict(snakemake.params.tracked_params)
 
-    tracked_params["use_anomalies"] = (
-        True if snakemake.wildcards.use_anomalies == "True" else False
-    )
+    tracked_params["use_anomalies"] = snakemake.wildcards.use_anomalies == "True"
     tracked_params["n_months_rolling"] = int(snakemake.wildcards.n_months_rolling)
 
     all_params["use_anomalies"] = tracked_params["use_anomalies"]

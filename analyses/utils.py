@@ -163,29 +163,23 @@ def extract_n_years_from_trajectory(
     ...     traj, n_years=10, new_start_year=2000
     ... )
     """
-    all_years = np.unique(traj.out_time.dt.year)
+    new_start_year = int(np.asarray(new_start_year).item())  # catch np.array(int)
+    years = traj.out_time.dt.year
+    # drop the first (partial) year so the series starts on 1 January
+    trimmed = traj.isel(out_time=(years > years.min()).values)
 
-    # to assure that the year starts on January first.
-    trimmed_traj = extract_datapoints_in_years(
-        traj.rename({"out_time": "valid_time"}),
-        year_min=np.amin(all_years) + 1,
-        year_max=np.inf,
-    ).rename({"valid_time": "out_time"})
+    t0 = trimmed.indexes["out_time"][0]  # pd.Timestamp or cftime.datetime
+    new_t0 = t0.replace(year=new_start_year, month=1, day=1)
+    new_end = t0.replace(year=new_start_year + n_years, month=1, day=1)
+    n_days = (new_end - new_t0).days  # length of target period in this calendar
 
-    expected_days = (
-        np.datetime64(f"{new_start_year + n_years - 1}-12-31")
-        - np.datetime64(f"{new_start_year}-01-01")
-    ) / np.timedelta64(1, "D")
+    if trimmed.sizes["out_time"] < n_days:
+        raise ValueError(
+            f"Need {n_days} days, only {trimmed.sizes['out_time']} after trimming."
+        )
 
-    if len(trimmed_traj.out_time) < expected_days:
-        raise ValueError("Not enough time steps in trimmed time series.")
-
-    trimmed_traj["out_time"] = trimmed_traj["out_time"] + (
-        np.datetime64(f"{new_start_year}-01-01", "ns") - trimmed_traj["out_time"][0]
-    )
-    return trimmed_traj.where(
-        trimmed_traj.out_time.dt.year <= new_start_year + n_years - 1, drop=True
-    )
+    out = trimmed.isel(out_time=slice(0, n_days))
+    return out.assign_coords(out_time=out.indexes["out_time"] + (new_t0 - t0))
 
 
 def get_image_count_labeled_connected_components(
@@ -246,7 +240,7 @@ def get_image_labeled_largest_connected_component(
     unique_labels, counts = np.unique(labeled_image, return_counts=True)
     nonzero_unique_labels = unique_labels[unique_labels >= 1]
     nonzero_counts = counts[unique_labels >= 1]
-    
+
     # If no area weights provided, use pixel count to determine largest component
     if area_weights is None:
         l_max = nonzero_unique_labels[nonzero_counts.argmax()]
@@ -259,7 +253,7 @@ def get_image_labeled_largest_connected_component(
             if weighted_area > max_weighted_area:
                 max_weighted_area = weighted_area
                 l_max = i
-    
+
     res = labeled_image == l_max
     return res
 
@@ -301,7 +295,7 @@ def get_size_largest_connected_component(
     ...     get_size_largest_connected_component(labeled_image, weights, n_comp)
     ... )
     """
-    max_fraction_area = 0
+    max_fraction_area = 0.0
     i_max_fraction_area = -1
     max_size_cluster_pixels = 0
     i_max_size_cluster_pixels = -1
