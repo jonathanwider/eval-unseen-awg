@@ -9,7 +9,7 @@ dir_code_core = config["paths"]["dir_code_core"]
 
 
 # use one of the weather generator configs defined in the main unseen-awg repo.
-configfile: os.path.join(dir_code_core, "configs/weather_generators/reforecasts.yaml")  # main options: reforecasts, reforecasts_no_bias_correction, era5
+configfile: os.path.join(dir_code_core, "configs/weather_generators/reforecasts_no_bias_correction.yaml")  # main options: reforecasts, reforecasts_no_bias_correction, era5
 
 
 include: os.path.join(dir_code_core, "workflow/Snakefile")  # Inlcude snakefile from main repository.
